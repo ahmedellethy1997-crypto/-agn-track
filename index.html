@@ -37,8 +37,11 @@ button:disabled{opacity:.6}
 .steps .done{color:var(--ink)}.steps .done i{background:var(--ok);border-color:var(--ok);color:#fff}.steps .done::after{background:var(--ok)!important}
 .steps .now{color:var(--red);font-weight:700}.steps .now i{background:var(--red);border-color:var(--red);color:#fff}
 .steps small{display:block;font:600 12px Montserrat;color:var(--mut);font-weight:600}
-.eta{margin-top:12px;padding:12px 14px;border-radius:12px;background:#fff4e0;color:#7a4700;font-weight:700}
-.eta b{font-family:Montserrat;direction:ltr;display:inline-block}
+.eta{margin-top:14px;padding:16px;border-radius:14px;background:#fff4e0;color:#5c3500;border:1px solid #f3d9a6}
+.eta small{display:block;font-size:13px;font-weight:600;color:#7a4700}
+.eta strong{display:block;font-size:clamp(20px,5vw,26px);line-height:1.3;margin:4px 0 2px;color:#3d2400}
+.eta .en{font:600 14px Montserrat;direction:ltr;text-align:right}
+.eta .prep{margin-top:10px;padding-top:10px;border-top:1px dashed #e9c98a;font-size:14px;font-weight:600}
 .eta[hidden]{display:none}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
 .facts div{background:var(--bg);border-radius:12px;padding:10px 12px}
@@ -116,12 +119,17 @@ function show(code,r){
   const row=r&&r.table&&r.table.rows&&r.table.rows[0];
   if(!row){$('msg').innerHTML='<span class="err">رقم التتبع غير موجود. تأكد من الرقم وحاول مرة أخرى.</span>';return}
   const v=row.c.map(cell);
-  const [c,st0,stAr,upd,note,route,pal,kg,hist,eta,dest]=v;const st=nm(st0);
+  const [c,st0,stAr,upd,note,route,pal,kg,hist,eta,dest,etaAr]=v;const st=nm(st0);
   $('msg').textContent='';
   $('rCode').textContent=c;$('rStat').textContent=AR[st]||stAr||st;
   $('rStat').className='badge'+(st==='Delivered'?' ok':'');
   $('rUpd').textContent='Last update: '+upd;
-  if(eta&&st!=='Delivered'){$('eta').hidden=false;$('eta').textContent='';$('eta').append('التسليم المتوقع · Expected delivery: ');const b=document.createElement('b');b.textContent=eta+(dest?' — '+dest:'');$('eta').append(b)}else $('eta').hidden=true;
+  if(eta&&st!=='Delivered'){const E=$('eta');E.hidden=false;E.textContent='';
+    const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;x.textContent=txt;E.append(x)};
+    const DA={Dammam:'الدمام',Riyadh:'الرياض',Jeddah:'جدة'};mk('small','','موعد التسليم المتوقع'+(dest?' إلى '+(DA[dest]||dest):''));
+    mk('strong','',etaAr||eta);if(etaAr)mk('div','en',eta);
+    mk('div','prep',`يرجى تجهيز فريق التفريغ والفوركليفت لاستلام ${pal||''} طبلية${kg?' — '+Number(String(kg).replace(/,/g,'')).toLocaleString('en-US')+' كجم':''}.`);mk('div','en',`Please arrange unloading team & forklift for ${pal||''} pallets.`)}
+  else $('eta').hidden=true;
   const ix=STEPS.findIndex(x=>x[0]===st);
   $('steps').innerHTML='';
   STEPS.forEach(([en,ar],i)=>{const d=document.createElement('div');d.className=(i<ix||(i===ix&&en==='Delivered'))?'done':i===ix?'now':'';
