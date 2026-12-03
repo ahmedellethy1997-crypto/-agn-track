@@ -95,56 +95,50 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 16px 30px}
 <footer>AGN Logistics · Moving Beyond Borders<br>للاستفسار · Inquiries: <a href="mailto:sales@agn-logistics.com" style="color:#b0203c;font-weight:700">sales@agn-logistics.com</a></footer>
 <script>
 {
-const SHEET='1fV5f0ahPnGDTUlZ_CEyzHAsE1LryKgvlaw0Sdtah9YU';
 const $=id=>document.getElementById(id);
 const STEPS=[['Booked','تم الحجز'],['Loaded at Jebel Ali','تم التحميل من جبل علي'],['At UAE Border','في حدود الإمارات'],['At Saudi Border','في حدود السعودية'],['Arrived Dammam Airport','وصلت مطار الدمام'],['Under Customs Clearance','تحت الإجراءات الجمركية'],['Out for Delivery','خارج للتوصيل إلى العميل'],['Delivered','تم التسليم']];
 const ALIAS={'In Transit':'Loaded at Jebel Ali','Closed':'Delivered'};
 const AR=Object.fromEntries(STEPS);const nm=s=>ALIAS[s]||s;
 const clean=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9-]/g,'');
-let n=0,tm=null;
 function lookup(code){
   code=clean(code);if(!code){$('msg').textContent='اكتب رقم التتبع.';return}
   $('go').disabled=true;$('msg').textContent='جاري البحث…';$('res').hidden=true;
-  const cb='agnCb'+(++n),s=document.createElement('script');
-  window[cb]=r=>{clearTimeout(tm);delete window[cb];s.remove();$('go').disabled=false;show(code,r)};
-  tm=setTimeout(()=>{delete window[cb];s.remove();$('go').disabled=false;$('msg').innerHTML='<span class="err">تعذّر الاتصال — حاول مرة أخرى.</span>'},12000);
-  const tq=encodeURIComponent(`select * where A = '${code}' limit 1`);
-  s.src=`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?headers=1&tq=${tq}&tqx=out:json;responseHandler:${cb}`;
-  s.onerror=()=>{clearTimeout(tm);$('go').disabled=false;$('msg').innerHTML='<span class="err">تعذّر الاتصال — حاول مرة أخرى.</span>'};
-  document.head.append(s);
   try{history.replaceState(null,'','#'+code)}catch(e){}
+  fetch('t/'+encodeURIComponent(code)+'.json?v='+Date.now(),{cache:'no-store'})
+    .then(r=>{if(r.status===404)throw 'nf';if(!r.ok)throw 'net';return r.json()})
+    .then(o=>{$('go').disabled=false;show(o)})
+    .catch(e=>{$('go').disabled=false;$('msg').innerHTML=e==='nf'?'<span class="err">رقم التتبع غير موجود. تأكد من الرقم وحاول مرة أخرى.</span>':'<span class="err">تعذّر الاتصال — حاول مرة أخرى.</span>'});
 }
-const cell=c=>c==null?'':(c.f!=null?c.f:c.v)??'';
-function show(code,r){
-  const row=r&&r.table&&r.table.rows&&r.table.rows[0];
-  if(!row){$('msg').innerHTML='<span class="err">رقم التتبع غير موجود. تأكد من الرقم وحاول مرة أخرى.</span>';return}
-  const v=row.c.map(cell);
-  const [c,st0,stAr,upd,note,route,pal,kg,hist,eta,dest,etaAr]=v;const st=nm(st0);
+function show(o){
+  const st=nm(o.status||'');
   $('msg').textContent='';
-  $('rCode').textContent=c;$('rStat').textContent=AR[st]||stAr||st;
+  $('rCode').textContent=o.code||'';$('rStat').textContent=o.statusAr||AR[st]||st;
   $('rStat').className='badge'+(st==='Delivered'?' ok':'');
-  $('rUpd').textContent='Last update: '+upd;
-  if(eta&&st!=='Delivered'){const E=$('eta');E.hidden=false;E.textContent='';
+  $('rUpd').textContent=o.updated?'Last update: '+o.updated:'';
+  const E=$('eta');
+  if(o.eta&&st!=='Delivered'){E.hidden=false;E.textContent='';
     const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;x.textContent=txt;E.append(x)};
-    const DA={Dammam:'الدمام',Riyadh:'الرياض',Jeddah:'جدة'};mk('small','','موعد التسليم المتوقع'+(dest?' إلى '+(DA[dest]||dest):''));
-    mk('strong','',etaAr||eta);if(etaAr)mk('div','en',eta);
-    mk('div','prep',`يرجى تجهيز فريق التفريغ والفوركليفت لاستلام ${pal||''} طبلية${kg?' — '+Number(String(kg).replace(/,/g,'')).toLocaleString('en-US')+' كجم':''}.`);mk('div','en',`Please arrange unloading team & forklift for ${pal||''} pallets.`)}
-  else $('eta').hidden=true;
+    const DA={Dammam:'الدمام',Riyadh:'الرياض',Jeddah:'جدة'};
+    mk('small','','موعد التسليم المتوقع'+(o.dest?' إلى '+(DA[o.dest]||o.dest):''));
+    mk('strong','',o.etaAr||o.eta);if(o.etaAr)mk('div','en',o.eta);
+    const kg=Number(String(o.weight||'').replace(/,/g,''));
+    mk('div','prep',`يرجى تجهيز فريق التفريغ والفوركليفت لاستلام ${o.pallets||''} طبلية${kg?' — '+kg.toLocaleString('en-US')+' كجم':''}.`);
+    mk('div','en',`Please arrange unloading team & forklift for ${o.pallets||''} pallets.`)}
+  else E.hidden=true;
   const ix=STEPS.findIndex(x=>x[0]===st);
   $('steps').innerHTML='';
-  STEPS.forEach(([en,ar],i)=>{const d=document.createElement('div');d.className=(i<ix||(i===ix&&en==='Delivered'))?'done':i===ix?'now':'';
-    const ic=document.createElement('i');ic.textContent=(i<ix||(i===ix&&en==='Delivered'))?'✓':String(i+1);
+  STEPS.forEach(([en,ar],i)=>{const d=document.createElement('div');const done=i<ix||(i===ix&&en==='Delivered');d.className=done?'done':i===ix?'now':'';
+    const ic=document.createElement('i');ic.textContent=done?'✓':String(i+1);
     const tx=document.createElement('span');tx.textContent=ar;const sm=document.createElement('small');sm.textContent=en;tx.append(sm);
     d.append(ic,tx);$('steps').append(d)});
-  $('rRoute').textContent=route||'—';
-  $('rPal').textContent=pal?pal+' PLT':'—';
-  $('rKg').textContent=kg?Number(String(kg).replace(/,/g,'')).toLocaleString('en-US')+' KG':'—';
+  $('rRoute').textContent=o.route||'—';
+  $('rPal').textContent=o.pallets?o.pallets+' PLT':'—';
+  const kg=Number(String(o.weight||'').replace(/,/g,''));$('rKg').textContent=kg?kg.toLocaleString('en-US')+' KG':'—';
   $('tl').innerHTML='';
-  String(hist||'').split(';').filter(Boolean).reverse().forEach(e=>{
-    const [s,t,nt]=e.split('|');const d=document.createElement('div');
-    const b=document.createElement('b');b.textContent=AR[nm(s)]||s;
-    const sm=document.createElement('small');sm.textContent=nm(s)+' · '+(t||'');d.append(b,document.createElement('br'),sm);
-    if(nt){const p=document.createElement('p');p.textContent=nt;d.append(p)}
+  (o.hist||[]).slice().reverse().forEach(h=>{const d=document.createElement('div');
+    const b=document.createElement('b');b.textContent=h.ar||AR[nm(h.s)]||h.s;
+    const sm=document.createElement('small');sm.textContent=(h.s||'')+' · '+(h.t||'');d.append(b,document.createElement('br'),sm);
+    if(h.n){const p=document.createElement('p');p.textContent=h.n;d.append(p)}
     $('tl').append(d)});
   $('res').hidden=false;
 }
